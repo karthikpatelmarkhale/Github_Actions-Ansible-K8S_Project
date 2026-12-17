@@ -1,3 +1,4 @@
+
 name: CI/CD Pipeline
 
 on:
@@ -5,122 +6,111 @@ on:
     branches:
       - main
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     env:
       REGISTRY: docker.io
       IMAGE_NAME: karthikpatelmarkhale/k8s_ansible
 
     steps:
-      # === Checkout Code ===
+
+      # 1. Checkout Code
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-     #  # === Build Jar ===
-     #  - name: Set up JDK 17
-     #    uses: actions/setup-java@v4
-     #    with:
-     #      java-version: '17'
-     #      distribution: 'temurin'
-     # ===Build Artifactory===
+      # 2. Build Maven Application
       - name: Build JAR
         run: |
           cd Application
           mvn clean package -DskipTests
 
-     ## === SonarQube Scan ===
+      # 3. SonarQube Scan
       - name: SonarQube Scan
         run: |
           cd Application
-          mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-             -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }} \
-            -Dsonar.login=${{ secrets.SONAR_TOKEN }}
+          mvn verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.host.url="${{ secrets.SONAR_HOST_URL }}" \
+            -Dsonar.token="${{ secrets.SONAR_TOKEN }}"
 
+      # 4. Verify JAR
       - name: Verify JAR
         run: |
-           ls -lh Application/target/*.jar
-    
-     # === Build Docker Image ===
+          ls -lh Application/target/*.jar
+
+      # 5. DockerHub Login
       - name: Log in to DockerHub
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
+      # 6. Build Docker Image
       - name: Build Docker Image
         run: |
           cd Application
           docker build -t $REGISTRY/$IMAGE_NAME:${{ github.run_number }} .
 
-      # # # === Docker Image Scan ===
-      # - name: Scan Docker Image with Trivy
-      #   uses: aquasecurity/trivy-action@0.20.0
-      #   with:
-      #     image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.run_number }}
-      #     severity: CRITICAL,HIGH
-      #     ignore-unfixed: true
-
-      # === Push Docker Image ===
+      # 7. Push Docker Image
       - name: Push Docker Image
         run: |
           docker push $REGISTRY/$IMAGE_NAME:${{ github.run_number }}
 
-      # === Update Kubernetes Deployment manifest ===
-      
+      # 8. Configure AWS Credentials
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
-          
-      - name: Checkout full history
-        uses: actions/checkout@v3
-        with:
-           fetch-depth: 0  
-      
-      # - name: Checkout
-      #   uses: actions/checkout@v3
-        # with:
-        #   token: ${{ secrets.MY_GITHUB_TOKEN }}
-                  
+
+      # 9. Update Kubernetes Deployment YAML
       - name: Update K8s Deployment YAML
         run: |
           git config user.name "karthik patel"
           git config user.email "karthikpatelmarkhale@gmail.com"
-          
+
           git pull origin main --rebase
-          
+
           sed -i "s|k8s_ansible:.*|k8s_ansible:${{ github.run_number }}|g" Ansible/K8s_deployment.yaml
 
           git add Ansible/K8s_deployment.yaml
           git commit -m "Update deployment image tag to version ${{ github.run_number }} [skip ci]"
-          git push
+          git push origin main
 
-      # === Deploy to K8s using Ansible ===
-      - name: Set up Ansible
+      # 10. Configure EKS kubeconfig
+      - name: Configure Kubernetes
         run: |
-          sudo apt-get update && sudo apt-get install -y ansible
-          python -m pip install --upgrade pip
-          pip install ansible kubernetes 
-          
-      - name: Configure kubeconfig
-        run: |
-          mkdir -p $HOME/.kube 
-          echo "${{ secrets.KUBECONFIG_DATA }}" | base64 -d > $HOME/.kube/config
-          chmod 600 $HOME/.kube/config
+          aws eks update-kubeconfig \
+            --region us-east-1 \
+            --name mkp
 
+      # 11. Install kubectl
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      # 12. Verify EKS Connection
       - name: Verify EKS Connection
         run: |
-           kubectl get nodes    
+          kubectl config current-context
+          kubectl get nodes
+          kubectl get pods -A
 
-      - name: Check cluster access
-        run: kubectl get nodes
+      # 13. Install Ansible
+      - name: Set up Ansible
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ansible python3-kubernetes
+          ansible-galaxy collection install kubernetes.core
 
+      # 14. Run Ansible Playbook
       - name: Run Ansible Playbook
         run: |
           ansible-playbook Ansible/Ansible_k8s_deploy_playbook.yaml
