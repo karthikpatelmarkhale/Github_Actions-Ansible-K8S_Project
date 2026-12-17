@@ -13,7 +13,7 @@ jobs:
     
     env:
       REGISTRY: docker.io
-      IMAGE_NAME: devopshubg333/k8s_ansible
+      IMAGE_NAME: karthikpatelmarkhale/k8s_ansible
 
     steps:
       # === Checkout Code ===
@@ -86,14 +86,14 @@ jobs:
                   
       - name: Update K8s Deployment YAML
         run: |
-          git config user.name "Madhukiran"
-          git config user.email "madhukiran@gmail.com"
+          git config user.name "karthik patel"
+          git config user.email "karthikpatelmarkhale@gmail.com"
           
           git pull origin main --rebase
           
-          sed -i "s|k8s_ansible:.*|k8s_ansible:${{ github.run_number }}|g" Ansible/k8s_deployment.yaml
+          sed -i "s|k8s_ansible:.*|k8s_ansible:${{ github.run_number }}|g" Ansible/K8s_deployment.yaml
 
-          git add Ansible/k8s_deployment.yaml
+          git add Ansible/K8s_deployment.yaml
           git commit -m "Update deployment image tag to version ${{ github.run_number }} [skip ci]"
           git push
 
@@ -115,4 +115,4 @@ jobs:
 
       - name: Run Ansible Playbook
         run: |
-          ansible-playbook Ansible/ansible_k8s_deploy_playbook.yaml
+          ansible-playbook Ansible/Ansible_k8s_deploy_playbook.yaml
