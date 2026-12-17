@@ -114,6 +114,10 @@ jobs:
           echo "${{ secrets.KUBECONFIG_DATA }}" | base64 -d > $HOME/.kube/config
           chmod 600 $HOME/.kube/config
 
+      - name: Verify EKS Connection
+        run: |
+           kubectl get nodes    
+
       - name: Check cluster access
         run: kubectl get nodes
 
