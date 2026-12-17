@@ -17,10 +17,11 @@
 - name: Deploy Application into EKS cluster
   hosts: localhost
   connection: local
+  gather_facts: false
 
   tasks:
     - name: Apply Kubernetes Deployment
-      command: kubectl apply -f Ansible/K8s_deployment.yaml
+      command: kubectl apply -f "{{ playbook_dir }}/K8s_deployment.yaml"
 
     - name: Verify Deployment
       command: kubectl get deployments
