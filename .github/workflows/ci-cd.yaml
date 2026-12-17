@@ -40,6 +40,10 @@ jobs:
              -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }} \
             -Dsonar.login=${{ secrets.SONAR_TOKEN }}
 
+      - name: Verify JAR
+        run: |
+           ls -lh Application/target/*.jar
+    
      # === Build Docker Image ===
       - name: Log in to DockerHub
         uses: docker/login-action@v2
