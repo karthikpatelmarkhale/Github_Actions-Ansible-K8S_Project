@@ -111,4 +111,4 @@ jobs:
       # === Run Ansible Playbook ===
       - name: Run Ansible Playbook
         run: |
-          ansible-playbook Ansible/Ansible_k8s_deploy_playbook.yaml
+          ansible-playbook Ansible/Ansible_K8s_deploy_playbook.yaml
