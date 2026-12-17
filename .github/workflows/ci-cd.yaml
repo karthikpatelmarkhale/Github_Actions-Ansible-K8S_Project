@@ -112,4 +112,3 @@ jobs:
       - name: Run Ansible Playbook
         run: |
           ansible-playbook Ansible/Ansible_k8s_deploy_playbook.yaml
-```
