@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: mkp-app
-        image: karthikpatelmarkhale/k8s_ansible:6
+        image: karthikpatelmarkhale/k8s_ansible:9
         ports:
         - containerPort: 8080
 ---
